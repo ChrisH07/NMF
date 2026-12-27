@@ -62,16 +62,19 @@ namespace NMF.Models.Collections
 
             private void Element_BubbledChange(object sender, BubbledChangeEventArgs e)
             {
+                // An element created and deleted again before the engine propagates (within one
+                // transaction) is reported as neither, as CollectionChangeListener does for a
+                // collection: a successor must not be told of an element that is not there.
                 if (e.ChangeType == ChangeType.ElementCreated)
                 {
-                    notification.AddedItems.Add(e.Element);
-                    notification.AddedItems.AddRange(e.Element.Descendants());
+                    TrackCreated(e.Element);
+                    foreach (var descendant in e.Element.Descendants()) TrackCreated(descendant);
                     CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, e.Element));
                 }
                 else if (e.ChangeType == ChangeType.ElementDeleted)
                 {
-                    notification.RemovedItems.Add(e.Element);
-                    notification.RemovedItems.AddRange(e.Element.Descendants());
+                    TrackDeleted(e.Element);
+                    foreach (var descendant in e.Element.Descendants()) TrackDeleted(descendant);
                     CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, e.Element));
                 }
                 else
@@ -83,6 +86,16 @@ namespace NMF.Models.Collections
                     isNotified = true;
                     ExecutionEngine.Current.InvalidateNode(this);
                 }
+            }
+
+            private void TrackCreated(IModelElement item)
+            {
+                if (!notification.RemovedItems.Remove(item)) notification.AddedItems.Add(item);
+            }
+
+            private void TrackDeleted(IModelElement item)
+            {
+                if (!notification.AddedItems.Remove(item)) notification.RemovedItems.Add(item);
             }
 
             public ISuccessorList Successors => successors;

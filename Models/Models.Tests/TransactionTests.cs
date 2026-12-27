@@ -1,6 +1,10 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using NMF.Expressions;
+using NMF.Expressions.Linq;
 using NMF.Models.Repository;
 using NMF.Models.Tests.Debug;
 using NMF.Models.Tests.Railway;
@@ -93,6 +97,37 @@ namespace NMF.Models.Tests
         }
 
         
+
+        [TestMethod]
+        public void ElementAddedAndRemovedInOneEngineTransaction_IsNotReportedToADescendantsQuery()
+        {
+            var model = LoadRailwayModel(new ModelRepository());
+            var routes = model.Descendants().OfType<IRoute>().AsNotifiable();
+            var before = routes.Count();
+            var reported = new List<NotifyCollectionChangedEventArgs>();
+            routes.CollectionChanged += (o, e) => reported.Add(e);
+
+            ExecutionEngine.Current.BeginTransaction();
+            try
+            {
+                var route = new Route() { Id = 42 };
+                model.Routes.Add(route);
+                model.Routes.Remove(route);
+            }
+            finally
+            {
+                ExecutionEngine.Current.CommitTransaction();
+            }
+
+            Assert.AreEqual(0, reported.Count, "An element that came and went within the transaction was reported.");
+            Assert.AreEqual(before, routes.Count());
+
+            // The query is still listening afterwards.
+            model.Routes.Add(new Route() { Id = 43 });
+            Assert.AreEqual(1, reported.Count);
+            Assert.AreEqual(NotifyCollectionChangedAction.Add, reported[0].Action);
+            Assert.AreEqual(before + 1, routes.Count());
+        }
 
         private RailwayContainer LoadRailwayModel(ModelRepository repository)
         {
