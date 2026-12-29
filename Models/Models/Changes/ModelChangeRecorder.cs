@@ -598,11 +598,13 @@ namespace NMF.Models.Changes
             var changeMe = (ModelElement)currentChange;
             if (!elementSources.ContainsKey(createdElement))
             {
-                elementSources.Add(createdElement, new ElementSourceInfo(changeMe, "addedElement"));
+                // the reference of the change that contains the element
+                var source = currentChange is ICompositionPropertyChange ? "newValue" : "addedElement";
+                elementSources.Add(createdElement, new ElementSourceInfo(changeMe, source));
                 foreach (var item in createdElement.Descendants().OfType<ModelElement>())
                 {
                     var relative = item.CreateUriWithFragment(null, false, createdElement);
-                    if (relative != null) elementSources.Add(item, new ElementSourceInfo(changeMe, "addedElement/" + relative.OriginalString));
+                    if (relative != null) elementSources.Add(item, new ElementSourceInfo(changeMe, source + "/" + relative.OriginalString));
                 }
             }
         }
